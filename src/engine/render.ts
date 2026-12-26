@@ -1,0 +1,406 @@
+import {
+  Application,
+  Assets,
+  Sprite,
+  Texture,
+  Rectangle,
+  Graphics,
+  Text,
+} from "pixi.js";
+import { cast } from "../content/characters";
+import { bosses } from "../content/bosses";
+import { worlds } from "../content/worlds";
+import { powers } from "../content/powerups";
+import type { Game } from "./sim";
+import { step } from "./config";
+import { beep } from "./audio";
+export async function render(
+  host: HTMLElement,
+  g: Game,
+  opt: { motion: number; speed: number; sound: boolean; trail: string },
+  paused: () => boolean,
+  update: () => void,
+) {
+  const app = new Application();
+  await app.init({
+    resizeTo: host,
+    resolution: Math.min(devicePixelRatio, 2),
+    autoDensity: true,
+    antialias: true,
+    background: "#8fdafa",
+  });
+  const { s, l } = g,
+    w = worlds[l.world];
+  const [sheet, frames, bg] = await Promise.all([
+    Assets.load<Texture>("/atlas.webp"),
+    Assets.load<Texture>("/frames.webp"),
+    Assets.load<Texture>("/w" + w.id + ".webp"),
+  ]);
+  const tex = Array.from(
+    { length: 33 },
+    (_, i) =>
+      new Texture({
+        source: sheet.source,
+        frame: new Rectangle((i % 8) * 192, Math.floor(i / 8) * 192, 192, 192),
+      }),
+  );
+  tex.push(
+    ...Array.from(
+      { length: Math.floor(frames.height / 160) * 8 },
+      (_, i) =>
+        new Texture({
+          source: frames.source,
+          frame: new Rectangle(
+            (i % 8) * 160,
+            Math.floor(i / 8) * 160,
+            160,
+            160,
+          ),
+        }),
+    ),
+  );
+  const backs = [new Sprite(bg), new Sprite(bg), new Sprite(bg)];
+  for (const b of backs) app.stage.addChild(b);
+  const draw = new Graphics();
+  app.stage.addChild(draw);
+  const sprites: Sprite[] = [],
+    texts: Text[] = [];
+  let si = 0,
+    ti = 0;
+  function sprite(
+    i: number,
+    x: number,
+    y: number,
+    size: number,
+    height = size,
+    angle = 0,
+  ) {
+    let a = sprites[si++];
+    if (!a) {
+      a = new Sprite();
+      sprites.push(a);
+      a.anchor.set(0.5);
+      app.stage.addChild(a);
+    }
+    a.visible = true;
+    a.texture = tex[i];
+    a.position.set(x, y);
+    a.width = size;
+    a.height = height;
+    a.rotation = angle;
+    a.alpha = 1;
+    return a;
+  }
+  function label(str: string, x: number, y: number) {
+    let a = texts[ti++];
+    if (!a) {
+      a = new Text({
+        text: str,
+        style: {
+          fontFamily: "Fredoka",
+          fontWeight: "bold",
+          fontSize: 21,
+          fill: "white",
+          stroke: { color: "#542c20", width: 5 },
+        },
+      });
+      texts.push(a);
+      a.anchor.set(0.5);
+      app.stage.addChild(a);
+    }
+    a.text = str;
+    a.position.set(x, y);
+    a.visible = true;
+  }
+  const particles = Array.from({ length: 96 }, () => ({
+    x: 0,
+    y: 0,
+    t: 0,
+    v: 0,
+    c: "",
+  }));
+  let pi = 0;
+  s.fx = (x, y, f) => {
+    if (opt.sound) beep(f);
+    for (let i = 0; i < 8 * opt.motion; i++)
+      Object.assign(particles[pi++ % 96], {
+        x,
+        y,
+        t: s.t + 0.32,
+        v: i - 4,
+        c: f > 600 ? "#ffe843" : "#fffad9",
+      });
+  };
+  let acc = 0,
+    last = -1;
+  app.ticker.add((t) => {
+    if (!paused()) {
+      acc += Math.min(0.08, t.deltaMS / 1000) * opt.speed;
+      while (acc >= step) {
+        g.tick();
+        acc -= step;
+      }
+    }
+    if (s.t - last > 0.1 || s.finish) {
+      update();
+      last = s.t;
+    }
+    const scale = Math.min(app.screen.height / 500, app.screen.width / 620),
+      W = app.screen.width / scale,
+      H = app.screen.height / scale;
+    app.stage.scale.set(scale);
+    const X = s.prev + ((s.x - s.prev) * acc) / step,
+      Y = s.py + ((s.y - s.py) * acc) / step;
+    const left = X - W * 0.205,
+      B = H * 0.75 + Math.max(0, Y - 190) * 0.45,
+      T = s.t * opt.motion;
+    const bw = Math.max(H * 2, W);
+    backs.forEach((b, i) => {
+      b.width = bw;
+      b.height = H;
+      const n = Math.floor((X * 0.15) / bw) + i;
+      b.x = (n + (n % 2)) * bw - X * 0.15;
+      b.scale.x = Math.abs(b.scale.x) * (n % 2 ? -1 : 1);
+    });
+    si = ti = 0;
+    draw.clear();
+    const rect = (
+      x: number,
+      y: number,
+      a: number,
+      h: number,
+      c: string,
+      r = 0,
+    ) => {
+      if (a > 0) draw.roundRect(x, y, a, h, r).fill(c);
+    };
+    const dot = (x: number, y: number, r: number, c: string) =>
+      draw.circle(x, y, r).fill(c);
+    for (let i = 0; i < W / 135 + 2; i++) {
+      const x = i * 135 - ((X * 0.52) % 135);
+      draw
+        .ellipse(x, B, 87, 42 + 24 * Math.sin(i + Math.floor((X * 0.52) / 135)))
+        .fill({ color: w.top, alpha: 0.6 });
+    }
+    const items = g.near(W + 500);
+    function tile(x: number, y: number, width: number, h: number, top = w.top) {
+      rect(x, y, width, h, w.base, 9);
+      rect(x, y, width, 15, "#482113", 6);
+      rect(x, y - 3, width, 14, top, 6);
+      rect(x + 3, y - 3, width - 6, 4, "#ffffb3", 2);
+    }
+    let cursor = -600;
+    for (const a of items
+      .filter((a) => ["gap", "under"].includes(a.k))
+      .sort((a, b) => a.x - b.x)) {
+      tile(cursor, B, a.x - left - cursor, H);
+      cursor = a.x - left + a.w;
+      if (a.k === "under") {
+        tile(a.x - left, B + 76, a.w, H);
+        rect(a.x - left + 65, B, a.w - 130, 13, w.base, 4);
+        label("↓", a.x - left + 22, B - 36);
+      }
+    }
+    if (cursor < W + 800) tile(cursor, B, W + 800 - cursor, H);
+    for (let i = 0; i < W / 48 + 4; i++) {
+      const x = i * 48 - (X % 48);
+      if (
+        items.some(
+          (a) =>
+            ["gap", "under"].includes(a.k) &&
+            x + left >= a.x &&
+            x + left < a.x + a.w,
+        )
+      )
+        continue;
+      draw.ellipse(x, B + 39, 14, 8).fill({ color: 0x341414, alpha: 0.19 });
+      draw
+        .ellipse(x + 22, B + 70, 18, 11)
+        .fill({ color: 0xffddaa, alpha: 0.16 });
+      if ((i + Math.floor(X / 48)) % 3 === 0) {
+        for (let j = -1; j < 2; j++)
+          draw.ellipse(x + 7 * j, B - 8, 5, 11).fill(w.top);
+        dot(x, B - 20, 7, "#fffada");
+        dot(x, B - 20, 3, "#ffb310");
+      }
+    }
+    for (const a of items) {
+      const p = g.pos(a),
+        x = p.x - left,
+        y = B - p.y,
+        k = a.k;
+      if (x < -360 || x > W + 100) continue;
+      if (["flow", "ice", "belt", "tide", "magic"].includes(k)) {
+        const colors: Record<string, string> = {
+          flow: "#42deba",
+          ice: "#a1ecff",
+          belt: "#575370",
+          tide: "#3ebaf4",
+          magic: "#944ffe",
+        };
+        rect(x, y, a.w, 19, colors[k], 7);
+        for (let z = 0; z < a.w - 40; z += 40) {
+          const u = x + z + ((T * 65) % 40);
+          if (k === "belt") dot(u, y + 10, 7, "#efbf48");
+          else rect(u, y + 5 + 3 * Math.sin(z + T * 5), 21, 3, "#f5fcff", 1);
+        }
+        if (k === "magic") label("↑", x, y - 24);
+      }
+      if (["nut", "secret", "acorn"].includes(k)) {
+        const size = k === "nut" ? 32 : 45;
+        sprite(
+          k === "acorn" ? 21 : 20,
+          x,
+          y + 4 * Math.sin(T * 5 + x / 40),
+          size,
+        );
+        if (k === "secret") label("×5", x, y - 33);
+      }
+      if (k === "enemy" || k === "boss") {
+        if (k === "enemy" && x - X + left > 90 && x - X + left < 260)
+          label("!", x, y - 74 + 4 * Math.sin(T * 9));
+        if (k === "boss") {
+          draw.ellipse(x, B, 48, 7).fill({ color: 0x551211, alpha: 0.35 });
+          label(a.id + 1 + "/3", x, y - 123);
+        }
+        const size = k === "boss" ? 105 : 53;
+        sprite(
+          k === "boss" ? bosses[w.id].sprite : a.id,
+          x,
+          y - size * 0.46,
+          size,
+          size * (1 + 0.06 * Math.sin(T * 8)),
+          a.id === 6 && k === "enemy" ? T * 5 : Math.sin(T * 5) * 0.1,
+        );
+      }
+      if (["break", "ledge", "moving"].includes(k)) {
+        tile(x, y, a.w, 32, k === "break" ? "#ffac34" : w.top);
+        if (k === "break")
+          for (let j = 40; j < a.w; j += 40) rect(x + j, y, 3, 32, "#764328");
+      }
+      if (k === "tunnel") {
+        tile(x, y - 70, a.w, 70);
+        label("↓", x - 24, B - 64);
+      }
+      if (k === "wall") tile(x, y - 145, 22, 96);
+      if (k === "spring") {
+        for (let j = 0; j < 3; j++)
+          rect(x - 18, y - 8 * j - 8, 36, 7, "#525781", 3);
+        rect(x - 29, y - 29, 58, 14, "#ff3949", 6);
+        label("↑", x, y - 51);
+      }
+      if (k === "vine") {
+        rect(x - 4, -10, 8, y + 12, "#386526");
+        for (let j = 0; j < y; j += 26)
+          draw.ellipse(x + 8, j, 12, 6).fill("#8bc328");
+      }
+      if (k === "slide")
+        draw
+          .poly([x, y, x + 65, y - 60, x + a.w, y])
+          .fill(w.top)
+          .stroke({ color: "#fff49a", width: 4 });
+      if (k === "block") {
+        sprite(w.obstacle, x, y - 22, 53, 53, w.prop === "gear" ? T * 2 : 0);
+        label("!", x, y - 63 + 4 * Math.sin(T * 6));
+      }
+      if (k === "check" || k === "goal") {
+        rect(x, y - 105, 6, 105, "#fff8cd", 3);
+        draw
+          .poly([x, y - 104, x + 56, y - 86, x, y - 66])
+          .fill(k === "goal" ? "#ff3344" : "#48cd86");
+      }
+      if (powers[k]) {
+        dot(x, y, 25, "#6435b8");
+        dot(
+          x,
+          y - 2,
+          21,
+          (
+            {
+              extra: "#228cff",
+              star: "#ffca00",
+              fast: "#ff4138",
+              shield: "#32cdb2",
+              magnet: "#e146be",
+              multi: "#ff8a2c",
+            } as Record<string, string>
+          )[k] || "#ab66ff",
+        );
+        label(powers[k][2], x, y);
+      }
+    }
+    if (w.prop === "ice" || w.prop === "gate" || w.prop === "log") {
+      for (let n = 0; n < 45; n++) {
+        const u = (n * 317 + W - ((X * 0.27) % W)) % W,
+          v = (n * 67 + T * 52) % H;
+        draw
+          .circle(u, v, (n % 3) + 1)
+          .fill({ color: w.prop === "ice" ? 0xffffff : 0xffec6a, alpha: 0.68 });
+      }
+    }
+    for (const p of particles) {
+      const t = p.t - s.t;
+      if (t > 0)
+        dot(
+          p.x - left + p.v * (0.32 - t) * 50,
+          B - p.y - Math.sin(t * 9) * 33,
+          t * 15,
+          p.c,
+        );
+    }
+    const x = X - left,
+      y = B - Y,
+      run = Math.abs(Math.sin(T * 13)),
+      h = s.duck ? 30 : s.land ? 50 : 64 + run * 3;
+    draw.ellipse(x, B + 2, 29, 6).fill({ color: 0x281208, alpha: 0.32 });
+    if (s.duck || s.buff.fast || s.gliding)
+      for (let i = 0; i < 4; i++)
+        rect(
+          x - 50 - i * 7,
+          y - 10 - 7 * i,
+          17 + 12 * Math.sin(T * 21 + i),
+          3,
+          "#fff6bb",
+          1,
+        );
+    if (opt.trail)
+      for (let i = 1; i < 8; i++)
+        dot(
+          x - 22 - 9 * i,
+          y - 20 + 7 * Math.sin(T * 15 + i),
+          8 - i,
+          opt.trail,
+        );
+    if (s.buff.shield || s.buff.star)
+      draw.circle(x, y - 31, 44).stroke({ width: 5, color: 0xffea65 });
+    const pose = s.hurt
+      ? 3
+      : s.duck || s.land
+        ? 1
+        : s.v > 0
+          ? 2
+          : s.v < 0
+            ? 3
+            : Math.floor(T * 12) % 4;
+    sprite(
+      cast[g.hero].frame + pose,
+      x,
+      y - h / 2 - (s.jumps ? 0 : run * 6),
+      s.duck ? 74 : 66,
+      h,
+      s.buff.roll
+        ? T * 15
+        : s.hurt
+          ? -0.35
+          : s.v > 0
+            ? -0.23
+            : s.v < 0
+              ? 0.21
+              : 0.07 * Math.sin(T * 13),
+    ).alpha = s.hurt && Math.sin(T * 35) > 0 ? 0.4 : 1;
+    while (si < sprites.length) sprites[si++].visible = false;
+    while (ti < texts.length) texts[ti++].visible = false;
+  });
+  host.appendChild(app.canvas);
+  return () => app.destroy(true, { children: true });
+}
