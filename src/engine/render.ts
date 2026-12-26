@@ -32,9 +32,9 @@ export async function render(
   const { s, l } = g,
     w = worlds[l.world];
   const [sheet, frames, bg] = await Promise.all([
-    Assets.load<Texture>("/atlas.webp"),
-    Assets.load<Texture>("/frames.webp"),
-    Assets.load<Texture>("/w" + w.id + ".webp"),
+    Assets.load<Texture>(import.meta.env.BASE_URL + "atlas.webp"),
+    Assets.load<Texture>(import.meta.env.BASE_URL + "frames.webp"),
+    Assets.load<Texture>(import.meta.env.BASE_URL + "w" + w.id + ".webp"),
   ]);
   const tex = Array.from(
     { length: 33 },

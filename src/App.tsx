@@ -187,7 +187,7 @@ export default function App() {
         </div>
       </header>
       <div className="menu">
-        <img src="/logo.webp" alt="Hamster Run 2" />
+        <img src={import.meta.env.BASE_URL + "logo.webp"} alt="Hamster Run 2" />
         <button
           className="green play"
           onClick={() => setup(data.resume.id || current)}
@@ -236,7 +236,14 @@ export default function App() {
               <>
                 <div
                   className="world"
-                  style={{ backgroundImage: "url(/w" + world + ".webp)" }}
+                  style={{
+                    backgroundImage:
+                      "url(" +
+                      import.meta.env.BASE_URL +
+                      "w" +
+                      world +
+                      ".webp)",
+                  }}
                 >
                   <button disabled={!world} onClick={() => view(world - 1)}>
                     <ChevronLeft />

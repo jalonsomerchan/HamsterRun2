@@ -7,3 +7,20 @@ Toca, haz clic o pulsa espacio para saltar. Mantén para subir más, vuelve a pu
 Para probar la PWA ejecuta `npm run build` y `npm run preview -- --port 4917`. Usa HTTPS o localhost y deja terminar la primera descarga antes de desconectar. La partida se guarda en el almacenamiento local de ese origen. El editor no se publica.
 
 Consulta AGENTS.md para pruebas y CONTENT.md para catálogos y mapas.
+
+## GitHub Pages
+
+1. Sube el proyecto a un repositorio de GitHub con rama predeterminada `main` o `master`. Incluye `.github/workflows/pages.yml` y `package-lock.json`. La carpeta `dist` se genera en GitHub.
+2. En **Settings → Pages → Build and deployment → Source** selecciona **GitHub Actions**.
+3. En **Actions → Publicar Hamster Run 2 → Run workflow**, selecciona la rama predeterminada y lanza la primera publicación. Los siguientes pushes a esa rama activan el flujo automáticamente.
+
+El flujo usa Node 24, instala con npm ci, ejecuta lint y pruebas, compila y publica únicamente dist. La URL aparece en el entorno github-pages. La acción configure-pages obtiene la subruta que Vite y la PWA usan para los recursos, el manifiesto y el service worker. Si cambias el dominio o el nombre del repositorio, vuelve a lanzar el flujo.
+
+Para reproducir la prueba de subruta en macOS o Linux, con Chromium de Playwright instalado, ejecuta lo siguiente.
+
+```sh
+PAGES_BASE_PATH=/HamsterRun2 npm run build
+PAGES_BASE_PATH=/HamsterRun2 node pages-test.mjs
+```
+
+La prueba abre la versión compilada, espera al service worker, desconecta el navegador y empieza una carrera desde el mapa. Ejecuta `npm run build` sin esa variable para volver a generar la versión de raíz.

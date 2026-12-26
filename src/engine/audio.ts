@@ -2,7 +2,7 @@ let ctx: AudioContext | undefined, track: HTMLAudioElement;
 export function music(on: boolean) {
   ctx ??= new AudioContext();
   void ctx.resume();
-  track ??= new Audio("/music.mp3");
+  track ??= new Audio(import.meta.env.BASE_URL + "music.mp3");
   track.volume = 0.28;
   track.loop = true;
   if (on) void track.play().catch(() => {});
