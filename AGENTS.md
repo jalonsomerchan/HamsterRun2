@@ -11,3 +11,5 @@ Usa Node 24 y npm ci. Antes de cambiar contenido lee CONTENT.md. Mantén los ín
 La física vive en src/engine/sim.ts. Mantén el paso de config.ts independiente de la frecuencia de dibujo. Evita leer el DOM dentro de tick. GameView monta una instancia por carrera. El HUD se actualiza fuera del estado React. El servicio de guardado está en src/save.ts. Migra cualquier cambio incompatible de hr2.
 
 Ejecuta npm test, npm run lint y npm run build. Inicia npm run preview -- --host 127.0.0.1 --port 4917 y ejecuta node modes.mjs y node smoke.mjs en otra terminal. Si faltan los navegadores ejecuta npx playwright install chromium webkit. smoke.mjs simula desconexión después de instalar el service worker en Chromium. URL permite elegir otro servidor y omite la comprobación offline. Comprueba también un teléfono real antes de distribuir.
+
+Para animaciones sigue ANIMACIONES.md. Los registros de src/animation/catalog.ts y las hojas PNG de public/animations tienen prioridad sobre los atlas clásicos. Conserva los WebP de respaldo. Tras modificar hojas o clips ejecuta node tools/inspect-atlases.mjs --all y revisa previews/index.html.

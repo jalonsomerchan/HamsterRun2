@@ -48,6 +48,8 @@ export function create(
     finish: "",
     buff: {} as Record<string, number>,
     fx: (_x: number, _y: number, _sound: number) => {},
+    onAttract: () => {},
+    onDefeat: (_item: Item, _x: number, _y: number) => {},
     cool: 0,
   };
   const gone = new Set<Item>(),
@@ -205,7 +207,9 @@ export function create(
         k = a.k;
       const range = s.buff.magnet ? 175 : skill.range || 38;
       if (["nut", "secret", "acorn"].includes(k) || powers[k]) {
-        if (Math.hypot(d, s.y + 25 - y) > (powers[k] ? 42 : range)) continue;
+        const distance = Math.hypot(d, s.y + 25 - y);
+        if (distance > (powers[k] ? 42 : range)) continue;
+        if (!powers[k] && distance > 38) s.onAttract();
         gone.add(a);
         s.fx(x, y, k === "acorn" ? 1050 : 800);
         if (powers[k]) s.buff[k] = powers[k][1];
@@ -252,6 +256,7 @@ export function create(
           (s.v < 0 && s.y >= y + h * 0.58 && !enemies[a.id]?.armor)
         ) {
           gone.add(a);
+          s.onDefeat(a, x, y);
           s.points += 150 * (s.buff.multi ? 2 : 1);
           s.fx(x, y, 320);
           if (!s.buff.roll) s.v = 465;

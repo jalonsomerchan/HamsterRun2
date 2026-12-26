@@ -1,3 +1,4 @@
+import { Portrait } from "./animation/Portrait";
 import { useEffect, useRef, useState } from "react";
 import confetti from "canvas-confetti";
 import { input } from "./engine/input";
@@ -99,9 +100,9 @@ export function GameView({
           host.current!.querySelector("canvas")!,
           g,
           () => {
-            if (!done) toggle(true);
+            if (!done && !s.finish) toggle(true);
           },
-          () => pause.current || done,
+          () => pause.current || done || !!s.finish,
         );
       })
       .catch((e) => {
@@ -129,7 +130,7 @@ export function GameView({
           {mode ? modes[mode] : l.name}
           {(!mode || mode === 4) && <progress max={1} />}
         </div>
-        <button aria-label="Pausa" onClick={() => toggle(true)}>
+        <button aria-label="Pausa" onClick={() => !s.finish && toggle(true)}>
           <Pause fill="currentColor" />
         </button>
         <small />
@@ -138,10 +139,11 @@ export function GameView({
         <div className="veil">
           <section>
             <h2>{screen}</h2>
-            {screen === "¡Meta!" && (
-              <i
-                className="portrait victory"
-                style={{ backgroundPosition: (g.hero * 100) / 7 + "% 0" }}
+            {s.finish && (
+              <Portrait
+                id={g.hero}
+                state={s.lives ? "victory" : "defeat"}
+                motion={data.motion}
               />
             )}
             {screen !== "Cargando…" && (

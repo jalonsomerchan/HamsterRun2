@@ -11,6 +11,7 @@ export function input(
   canvas.addEventListener(
     "pointerdown",
     (e) => {
+      if (blocked()) return;
       canvas.setPointerCapture(e.pointerId);
       y = e.clientY;
       g.jump();
@@ -20,6 +21,7 @@ export function input(
   canvas.addEventListener(
     "pointermove",
     (e) => {
+      if (blocked()) return;
       if (e.clientY - y > 22) {
         g.down();
         y = Infinity;

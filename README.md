@@ -24,3 +24,5 @@ PAGES_BASE_PATH=/HamsterRun2 node pages-test.mjs
 ```
 
 La prueba abre la versión compilada, espera al service worker, desconecta el navegador y empieza una carrera desde el mapa. Ejecuta `npm run build` sin esa variable para volver a generar la versión de raíz.
+
+[Catálogo y guía de animaciones](ANIMACIONES.md) · [Galería local de GIF](previews/index.html)

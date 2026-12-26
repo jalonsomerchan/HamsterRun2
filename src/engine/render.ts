@@ -1,3 +1,7 @@
+import { preload } from "../animation/atlas";
+import { heroState, approach } from "../animation/player";
+import { heroes, chiefs, rivals, type Sheet } from "../animation/catalog";
+import type { Item } from "./levels";
 import {
   Application,
   Assets,
@@ -31,10 +35,11 @@ export async function render(
   });
   const { s, l } = g,
     w = worlds[l.world];
-  const [sheet, frames, bg] = await Promise.all([
+  const [sheet, frames, bg, animate] = await Promise.all([
     Assets.load<Texture>(import.meta.env.BASE_URL + "atlas.webp"),
     Assets.load<Texture>(import.meta.env.BASE_URL + "frames.webp"),
     Assets.load<Texture>(import.meta.env.BASE_URL + "w" + w.id + ".webp"),
+    preload(g),
   ]);
   const tex = Array.from(
     { length: 33 },
@@ -68,7 +73,7 @@ export async function render(
   let si = 0,
     ti = 0;
   function sprite(
-    i: number,
+    i: number | Texture,
     x: number,
     y: number,
     size: number,
@@ -83,7 +88,8 @@ export async function render(
       app.stage.addChild(a);
     }
     a.visible = true;
-    a.texture = tex[i];
+    a.anchor.set(0.5);
+    a.texture = typeof i === "number" ? tex[i] : i;
     a.position.set(x, y);
     a.width = size;
     a.height = height;
@@ -120,6 +126,11 @@ export async function render(
     c: "",
   }));
   let pi = 0;
+  let findUntil = 0;
+  if (heroes[g.hero]?.clips.find)
+    s.onAttract = () => {
+      findUntil = s.t + 0.31;
+    };
   s.fx = (x, y, f) => {
     if (opt.sound) beep(f);
     for (let i = 0; i < 8 * opt.motion; i++)
@@ -131,17 +142,49 @@ export async function render(
         c: f > 600 ? "#ffe843" : "#fffad9",
       });
   };
+  const removals = new Map<Item, { x: number; y: number; time: number }>();
+  s.onDefeat = (a, x, y) => removals.set(a, { x, y, time: s.t });
+  const actorSheet = (a: Item) =>
+    a.k === "boss" ? chiefs[w.id] : rivals[a.id];
+  let delta = 0,
+    finalTime = 0;
+  function animated(
+    actor: object,
+    spec: Sheet,
+    state: string,
+    x: number,
+    y: number,
+    rate = 1,
+  ) {
+    const frame = animate(actor, spec, state, delta, rate);
+    if (!frame) return false;
+    const a = sprite(
+      frame,
+      x,
+      y - (spec.anchor[1] === 0.5 ? spec.size * 0.32 : 0),
+      spec.size,
+    );
+    a.anchor.set(...spec.anchor);
+    return true;
+  }
   let acc = 0,
     last = -1;
   app.ticker.add((t) => {
-    if (!paused()) {
+    const start = s.t;
+    const seconds = Math.min(0.08, t.deltaMS / 1000);
+    if (!paused() && !s.finish) {
       acc += Math.min(0.08, t.deltaMS / 1000) * opt.speed;
       while (acc >= step) {
         g.tick();
         acc -= step;
       }
     }
-    if (s.t - last > 0.1 || s.finish) {
+    delta = s.t - start;
+    if (s.finish && !paused()) {
+      delta = seconds;
+      finalTime += delta;
+    }
+    if (s.finish ? finalTime >= 0.85 : s.t - last > 0.1) {
       update();
       last = s.t;
     }
@@ -263,6 +306,18 @@ export async function render(
           draw.ellipse(x, B, 48, 7).fill({ color: 0x551211, alpha: 0.35 });
           label(a.id + 1 + "/3", x, y - 123);
         }
+        const state = approach(x - X + left, k === "boss");
+        if (
+          animated(
+            a,
+            actorSheet(a),
+            state,
+            x,
+            y,
+            state === "move" ? opt.motion : 1,
+          )
+        )
+          continue;
         const size = k === "boss" ? 105 : 53;
         sprite(
           k === "boss" ? bosses[w.id].sprite : a.id,
@@ -338,6 +393,26 @@ export async function render(
           .fill({ color: w.prop === "ice" ? 0xffffff : 0xffec6a, alpha: 0.68 });
       }
     }
+    for (const [a, impact] of removals) {
+      const age = s.t + finalTime - impact.time;
+      const spec = actorSheet(a);
+      if (!spec) {
+        removals.delete(a);
+        continue;
+      }
+      const { hurt, defeat } = spec.clips;
+      const reaction = hurt.frames.length / hurt.fps;
+      if (age >= reaction + defeat.frames.length / defeat.fps)
+        removals.delete(a);
+      else
+        animated(
+          a,
+          spec,
+          age < reaction ? "hurt" : "defeat",
+          impact.x - left,
+          B - impact.y,
+        );
+    }
     for (const p of particles) {
       const t = p.t - s.t;
       if (t > 0)
@@ -373,34 +448,44 @@ export async function render(
         );
     if (s.buff.shield || s.buff.star)
       draw.circle(x, y - 31, 44).stroke({ width: 5, color: 0xffea65 });
-    const pose = s.hurt
-      ? 3
-      : s.duck || s.land
-        ? 1
-        : s.v > 0
-          ? 2
-          : s.v < 0
-            ? 3
-            : Math.floor(T * 12) % 4;
-    sprite(
-      cast[g.hero].frame + pose,
-      x,
-      y - h / 2 - (s.jumps ? 0 : run * 6),
-      s.duck ? 74 : 66,
-      h,
-      s.buff.roll
-        ? T * 15
-        : s.hurt
-          ? -0.35
+    const state = heroState(s, findUntil);
+    const rate =
+      state === "run" ? (Math.abs(s.x - s.prev) / step / 245) * opt.motion : 1;
+    if (!animated(s, heroes[g.hero], state, x, y, rate)) {
+      const pose = s.hurt
+        ? 3
+        : s.duck || s.land
+          ? 1
           : s.v > 0
-            ? -0.23
+            ? 2
             : s.v < 0
-              ? 0.21
-              : 0.07 * Math.sin(T * 13),
-    ).alpha = s.hurt && Math.sin(T * 35) > 0 ? 0.4 : 1;
+              ? 3
+              : Math.floor(T * 12) % 4;
+      sprite(
+        cast[g.hero].frame + pose,
+        x,
+        y - h / 2 - (s.jumps ? 0 : run * 6),
+        s.duck ? 74 : 66,
+        h,
+        s.buff.roll
+          ? T * 15
+          : s.hurt
+            ? -0.35
+            : s.v > 0
+              ? -0.23
+              : s.v < 0
+                ? 0.21
+                : 0.07 * Math.sin(T * 13),
+      ).alpha = s.hurt && Math.sin(T * 35) > 0 ? 0.4 : 1;
+    }
     while (si < sprites.length) sprites[si++].visible = false;
     while (ti < texts.length) texts[ti++].visible = false;
   });
   host.appendChild(app.canvas);
-  return () => app.destroy(true, { children: true });
+  return () => {
+    s.onAttract = () => {};
+    s.onDefeat = () => {};
+    s.fx = () => {};
+    app.destroy(true, { children: true });
+  };
 }

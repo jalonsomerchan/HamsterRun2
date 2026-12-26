@@ -89,3 +89,7 @@ Añade public/w8.webp panorámico 2:1, con laterales aptos para reflejarse. Aña
 ## Poderes
 
 Cada entrada de powerups/index.ts contiene nombre, segundos y símbolo. Por ejemplo, magnet usa ["Imán",9,"U"]. En el mapa coloca {"x":400,"y":34,"k":"magnet","w":40,"id":0}. Recogerlo otra vez reinicia la duración. Los poderes distintos se combinan. El escudo se consume al recibir daño. Al crear un efecto añade su lectura en tick y una prueba en src/game.test.ts.
+
+## Animación por estados
+
+Desde la incorporación de los PNG por actor, las referencias a poses de frames.webp y a retratos clásicos describen el sistema de respaldo. Consulta [ANIMACIONES.md](ANIMACIONES.md) para el flujo actual de altas, anclajes, habilidades y previsualizaciones.

@@ -1,3 +1,4 @@
+import { Portrait } from "./animation/Portrait";
 import { useState, useRef } from "react";
 import {
   Play,
@@ -50,14 +51,6 @@ const desc = [
   "Repite el recorrido con la misma semilla",
   "Sobrevive a las oleadas",
 ];
-function portrait(i: number) {
-  return (
-    <i
-      className="portrait"
-      style={{ backgroundPosition: (i * 100) / 7 + "% 0" }}
-    />
-  );
-}
 export default function App() {
   const [data, setData] = useState(() => {
     try {
@@ -302,7 +295,7 @@ export default function App() {
                       className={data.hero === i ? "green" : ""}
                       onClick={() => patch({ hero: i })}
                     >
-                      {portrait(i)}
+                      <Portrait id={i} motion={data.motion} />
                       {c.name}
                       <small>
                         {data.total < c.cost
@@ -473,7 +466,7 @@ export default function App() {
                   >
                     <ChevronLeft />
                   </button>
-                  {portrait(data.hero)}
+                  <Portrait id={data.hero} motion={data.motion} />
                   <button
                     onClick={() =>
                       patch({
