@@ -12,6 +12,7 @@ import { bosses } from "./content/bosses";
 export function GameView({
   game: g,
   data,
+  pwaUpdate,
   checkpoint,
   finish,
   back,
@@ -20,6 +21,7 @@ export function GameView({
 }: {
   game: Game;
   data: typeof initial;
+  pwaUpdate: boolean;
   checkpoint: (cp: number) => void;
   finish: () => void;
   back: () => void;
@@ -138,6 +140,7 @@ export function GameView({
         <div className="veil">
           <section>
             <h2>{screen}</h2>
+            {pwaUpdate && <p role="status">Actualización lista · se aplicará al volver al inicio</p>}
             {screen === "¡Meta!" && (
               <i
                 className="portrait victory"

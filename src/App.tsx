@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect, useSyncExternalStore } from "react";
 import {
   Play,
   Settings,
@@ -31,6 +31,7 @@ import { music } from "./engine/audio";
 import { initial, recover, save, result } from "./save";
 import { GameView } from "./GameView";
 import { Editor } from "./Editor";
+import { hasPwaUpdate, subscribePwaUpdate } from "./pwa";
 const titles = [
   "",
   "Modos de juego",
@@ -81,6 +82,17 @@ export default function App() {
     [seed, setSeed] = useState(42),
     [game, setGame] = useState<Game>(),
     [editing, edit] = useState(false);
+  const pwaUpdate = useSyncExternalStore(subscribePwaUpdate, hasPwaUpdate);
+  const reloading = useRef(false);
+  const preparing = useRef(false);
+  // A run's checkpoint is not a full simulation snapshot. Never reload
+  // a live run or its result screen; only apply the update at the home menu.
+  useEffect(() => {
+    if (!pwaUpdate || reloading.current || game || page !== 0 || preparing.current) return;
+    if (!save(latest.current)) return;
+    reloading.current = true;
+    location.reload();
+  }, [pwaUpdate, game, page]);
   const current = Math.min(data.open, levelCount);
   const start = (i: number) =>
     worlds.slice(0, i).reduce((a, b) => a + b.count, 1);
@@ -89,12 +101,17 @@ export default function App() {
     if (mode !== 4 && mode) setSeed(Math.floor(Math.random() * 999999));
     choose(mode);
     edit(false);
-    const l = mode
-      ? generate(seed, mode === 4 ? 0 : world, mode)
-      : await loadLevel(id);
-    select(l);
-    view(l.world);
-    go(6);
+    preparing.current = true;
+    try {
+      const l = mode
+        ? generate(seed, mode === 4 ? 0 : world, mode)
+        : await loadLevel(id);
+      select(l);
+      view(l.world);
+      go(6);
+    } finally {
+      preparing.current = false;
+    }
   }
   function map() {
     choose(0);
@@ -132,6 +149,7 @@ export default function App() {
         key={session}
         game={game}
         data={data}
+        pwaUpdate={pwaUpdate}
         checkpoint={(cp) => {
           if (!mode && !editing)
             patch({
