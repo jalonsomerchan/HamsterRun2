@@ -26,3 +26,9 @@ PAGES_BASE_PATH=/HamsterRun2 node pages-test.mjs
 La prueba abre la versión compilada, espera al service worker, desconecta el navegador y empieza una carrera desde el mapa. Ejecuta `npm run build` sin esa variable para volver a generar la versión de raíz.
 
 [Catálogo y guía de animaciones](ANIMACIONES.md) · [Galería local de GIF](previews/index.html)
+
+## Actualizaciones
+
+La PWA busca versiones nuevas al abrir, recuperar el foco o la conexión y cada minuto en primer plano, sin reutilizar la caché HTTP del service worker. Instala el nuevo conjunto de recursos y lo aplica al volver al inicio; no interrumpe una carrera ni una oleada. Conserva el guardado existente, estadísticas y juego sin conexión.
+
+Después de compilar, ejecuta `node pwa-update.mjs` con Chromium de Playwright instalado para reproducir dos despliegues con la caché HTTP de diez minutos, la actualización diferida y la recarga sin conexión. Si compilaste con PAGES_BASE_PATH, usa ese mismo valor para la prueba.

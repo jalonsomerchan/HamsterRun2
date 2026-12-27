@@ -49,8 +49,10 @@ export function recover(raw: string | null) {
 export function save(d: typeof initial) {
   try {
     localStorage.setItem("hr2", JSON.stringify(d));
+    return true;
   } catch {
     console.warn("No se pudo guardar");
+    return false;
   }
 }
 export function result(d: typeof initial, g: Game) {
