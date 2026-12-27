@@ -13,3 +13,10 @@ La física vive en src/engine/sim.ts. Mantén el paso de config.ts independiente
 Ejecuta npm test, npm run lint y npm run build. Inicia npm run preview -- --host 127.0.0.1 --port 4917 y ejecuta node modes.mjs y node smoke.mjs en otra terminal. Si faltan los navegadores ejecuta npx playwright install chromium webkit. smoke.mjs simula desconexión después de instalar el service worker en Chromium. URL permite elegir otro servidor y omite la comprobación offline. Comprueba también un teléfono real antes de distribuir.
 
 Para animaciones sigue ANIMACIONES.md. Los registros de src/animation/catalog.ts y las hojas PNG de public/animations tienen prioridad sobre los atlas clásicos. Conserva los WebP de respaldo. Tras modificar hojas o clips ejecuta node tools/inspect-atlases.mjs --all y revisa previews/index.html.
+
+## Campaña, enemigos y fondos
+
+- Edita los JSON publicados directamente, con objetos ordenados por X. Conserva las secciones y migra los controles con legacy. Reserva 400 unidades despejadas tras cada bandera. El catálogo del editor está en src/engine/challenges.ts. Comprueba el margen de entrada y el enlace con el siguiente reto.
+- Para un enemigo revisa también el radio del índice espacial en sim.ts. Para un jefe define las fases en content/bosses y las marcas id/pass en el mapa. El render comparte un actor entre pasadas.
+- Añade paleta, siluetas y decoración periódica en src/engine/scenery.ts. Mantén la posición ligada a la cámara y libera las texturas al desmontar.
+- Ejecuta node tools/verify-campaign.mjs y revisa CAMPAÑA.md. Con Vite de desarrollo en 4918 ejecuta node tools/editor-test.mjs y node tools/check-scenery.mjs. Revisa /tmp/hr-worlds.png. Sobre la compilación ejecuta también node pages-test.mjs, node tools/restart.mjs y node pwa-update.mjs.

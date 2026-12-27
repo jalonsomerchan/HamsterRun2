@@ -1,3 +1,4 @@
+import { scenery } from "./scenery";
 import { preload } from "../animation/atlas";
 import { heroState, approach } from "../animation/player";
 import { heroes, chiefs, rivals, type Sheet } from "../animation/catalog";
@@ -12,11 +13,11 @@ import {
   Text,
 } from "pixi.js";
 import { cast } from "../content/characters";
-import { bosses } from "../content/bosses";
+import { bosses, attack } from "../content/bosses";
 import { worlds } from "../content/worlds";
 import { powers } from "../content/powerups";
 import type { Game } from "./sim";
-import { step } from "./config";
+import { advance, step } from "./config";
 import { beep } from "./audio";
 export async function render(
   host: HTMLElement,
@@ -35,10 +36,9 @@ export async function render(
   });
   const { s, l } = g,
     w = worlds[l.world];
-  const [sheet, frames, bg, animate] = await Promise.all([
+  const [sheet, frames, animate] = await Promise.all([
     Assets.load<Texture>(import.meta.env.BASE_URL + "atlas.webp"),
     Assets.load<Texture>(import.meta.env.BASE_URL + "frames.webp"),
-    Assets.load<Texture>(import.meta.env.BASE_URL + "w" + w.id + ".webp"),
     preload(g),
   ]);
   const tex = Array.from(
@@ -64,11 +64,8 @@ export async function render(
         }),
     ),
   );
-  const backs = [new Sprite(bg), new Sprite(bg), new Sprite(bg)];
-  for (const b of backs) app.stage.addChild(b);
-  // Keep the landscape drifting slowly behind the runner. Three copies cover
-  // the viewport while the texture repeats, even on very wide screens.
-  let backgroundTravel = 0;
+  const backs = scenery(w.id);
+  for (const { sprite } of backs.layers) app.stage.addChild(sprite);
   const draw = new Graphics();
   app.stage.addChild(draw);
   const sprites: Sprite[] = [],
@@ -176,14 +173,9 @@ export async function render(
     const start = s.t;
     const seconds = Math.min(0.08, t.deltaMS / 1000);
     if (!paused() && !s.finish) {
-      acc += Math.min(0.08, t.deltaMS / 1000) * opt.speed;
-      while (acc >= step) {
-        g.tick();
-        acc -= step;
-      }
+      acc = advance(acc, seconds, opt.speed, g.tick);
     }
     delta = s.t - start;
-    backgroundTravel += seconds * 7 * opt.motion;
     if (s.finish && !paused()) {
       delta = seconds;
       finalTime += delta;
@@ -192,6 +184,7 @@ export async function render(
       update();
       last = s.t;
     }
+    if (!app.screen.height || !app.screen.width) return;
     const scale = Math.min(app.screen.height / 500, app.screen.width / 620),
       W = app.screen.width / scale,
       H = app.screen.height / scale;
@@ -201,14 +194,7 @@ export async function render(
     const left = X - W * 0.205,
       B = H * 0.75 + Math.max(0, Y - 190) * 0.45,
       T = s.t * opt.motion;
-    const bw = Math.max(H * 2, W);
-    backs.forEach((b, i) => {
-      b.width = bw;
-      b.height = H;
-      const offset = (X * 0.12 + backgroundTravel) % bw;
-      b.x = (i - 1) * bw - offset;
-      b.scale.x = 1;
-    });
+    backs.place(left, W, H);
     si = ti = 0;
     draw.clear();
     const rect = (
@@ -223,13 +209,9 @@ export async function render(
     };
     const dot = (x: number, y: number, r: number, c: string) =>
       draw.circle(x, y, r).fill(c);
-    for (let i = 0; i < W / 135 + 2; i++) {
-      const x = i * 135 - ((X * 0.52) % 135);
-      draw
-        .ellipse(x, B, 87, 42 + 24 * Math.sin(i + Math.floor((X * 0.52) / 135)))
-        .fill({ color: w.top, alpha: 0.6 });
-    }
-    const items = g.near(W+180).filter(a=>a.x+a.w>=left-185&&a.x<=left+W+170);
+    const items = g
+      .near(W + 180, W * 0.205 + 700)
+      .filter((a) => a.x + a.w >= left - 185 && a.x <= left + W + 170);
     function tile(x: number, y: number, width: number, h: number, top = w.top) {
       rect(x, y, width, h, w.base, 9);
       rect(x, y, width, 15, "#482113", 6);
@@ -243,12 +225,20 @@ export async function render(
       tile(cursor, B, a.x - left - cursor, H);
       cursor = a.x - left + a.w;
       if (a.k === "under") {
-        tile(a.x - left, B + 76, a.w, H);
+        const entry = a.x - left;
+        tile(entry, B + 76, a.w, H);
+        for (const side of [1, -1]) {
+          const x = side === 1 ? entry : cursor;
+          draw.poly([x, B, x + side * 70, B + 76, x, B + 90]).fill(w.base);
+          draw
+            .moveTo(x, B)
+            .lineTo(x + side * 70, B + 76)
+            .stroke({ color: w.top, width: 9 });
+        }
         rect(a.x - left + 65, B, a.w - 130, 13, w.base, 4);
         label("↓", a.x - left + 22, B - 36);
-      }else if(a.w>120&&a.w<=193){
-        label("↑↑",a.x-left-42,B-64)
-
+      } else if (a.w > 120 && a.w <= 193) {
+        label("↑↑", a.x - left - 42, B - 64);
       }
     }
     if (cursor < W + 800) tile(cursor, B, W + 800 - cursor, H);
@@ -274,12 +264,57 @@ export async function render(
         dot(x, B - 20, 3, "#ffb310");
       }
     }
+    // Las marcas del duelo son objetivos de un único actor. Entre
+    // ataques se retira por arriba, fuera del alcance del corredor.
+    const { passes, stagger } = g.duel;
+    const target = passes.find((a) => a.x >= g.start && a.x >= X - 68);
+    const previous = passes.findLast((a) => a.x >= g.start && a.x < X - 68);
+    if (target || previous) {
+      const mark = (target ?? previous)!;
+      const d = mark.x - X;
+      const p = g.pos(mark);
+      const flying = previous && target && d > 340;
+      const retreat = previous ? Math.min(1, (X - previous.x - 68) / 310) : 0;
+      const dive = Math.max(0, Math.min(1, (520 - d) / 180));
+      const origin = previous ? g.pos(previous) : p;
+      const hoverX = origin.x + (X + 245 - origin.x) * retreat;
+      const hoverY =
+        origin.y + (240 - origin.y) * Math.sin((retreat * Math.PI) / 2);
+      const px = (flying ? hoverX + (p.x - hoverX) * dive : p.x) - left;
+      const py = B - (flying ? hoverY + (p.y - hoverY) * dive : p.y);
+      const state =
+        s.t < stagger
+          ? "hurt"
+          : !target
+            ? "defeat"
+            : flying
+              ? retreat < 0.4
+                ? "recover"
+                : "move"
+              : approach(d, true);
+      if (px > -150 && px < W + 140) {
+        if (!flying && target) {
+          draw.ellipse(px, B, 48, 7).fill({ color: 0x551211, alpha: 0.35 });
+          const pattern = attack(w.id, mark.id, mark.pass);
+          label(
+            mark.id +
+              1 +
+              "/3  " +
+              (pattern.low ? "↓" : pattern.leap ? "↑↑" : "↑"),
+            px,
+            py - 123,
+          );
+        }
+        if (!animated(g.duel, chiefs[w.id], state, px, py))
+          sprite(bosses[w.id].sprite, px, py - 48, 105);
+      }
+    }
     for (const a of items) {
       const p = g.pos(a),
         x = p.x - left,
         y = B - p.y,
         k = a.k;
-      if (x < -360 || x > W + 100) continue;
+      if (x + a.w < -230 || x > W + 170) continue;
       if (["flow", "ice", "belt", "tide", "magic"].includes(k)) {
         const colors: Record<string, string> = {
           flow: "#42deba",
@@ -306,14 +341,10 @@ export async function render(
         );
         if (k === "secret") label("×5", x, y - 33);
       }
-      if (k === "enemy" || k === "boss") {
-        if (k === "enemy" && x - X + left > 90 && x - X + left < 260)
+      if (k === "enemy") {
+        if (x - X + left > 90 && x - X + left < 260)
           label("!", x, y - 74 + 4 * Math.sin(T * 9));
-        if (k === "boss") {
-          draw.ellipse(x, B, 48, 7).fill({ color: 0x551211, alpha: 0.35 });
-          label(a.id + 1 + "/3", x, y - 123);
-        }
-        const state = approach(x - X + left, k === "boss");
+        const state = approach(x - X + left, false);
         if (
           animated(
             a,
@@ -325,9 +356,9 @@ export async function render(
           )
         )
           continue;
-        const size = k === "boss" ? 105 : 53;
+        const size = 53;
         sprite(
-          k === "boss" ? bosses[w.id].sprite : a.id,
+          a.id,
           x,
           y - size * 0.46,
           size,
@@ -493,6 +524,7 @@ export async function render(
     s.onAttract = () => {};
     s.onDefeat = () => {};
     s.fx = () => {};
+    backs.dispose();
     app.destroy(true, { children: true });
   };
 }

@@ -114,8 +114,8 @@ export default function App() {
   async function launch(l = level!, cp = 0) {
     music(data.music);
     const snapshot = data.resume;
-    cp=checkpointFor(l,cp)
-    if(cp && cp!==snapshot.cp)patch({resume:{...snapshot,cp}})
+    if(!editing)cp=checkpointFor(l,cp)
+    if(!editing && cp && cp!==snapshot.cp)patch({resume:{...snapshot,cp}})
     if (!mode && !editing && !cp)
       patch({ resume: { ...initial.resume, id: l.id } });
     const loaded = create(
@@ -126,7 +126,7 @@ export default function App() {
       seed,
       cp,
     );
-    if (cp) {
+    if (!editing && cp && snapshot.id===l.id && snapshot.cp===cp) {
       Object.assign(loaded.s, {
         t: snapshot.time || 0,
         nuts: snapshot.nuts || 0,
@@ -161,7 +161,7 @@ export default function App() {
           if (!editing) patch(result(latest.current, game));
         }}
         retry={() => {
-          launch(game.l,!mode&&!editing&&game.s.finish==="Fin de la carrera"?game.s.cp:0);
+          launch(game.l,editing?game.start:!mode&&game.s.finish==="Fin de la carrera"?game.s.cp:0);
         }}
         back={() => {
           if (mode && !game.s.finish) patch(result(data, game));
@@ -534,7 +534,7 @@ export default function App() {
               </>
             )}
             {page === 7 && level && (
-              <Editor level={level} change={select} play={() => launch()} />
+              <Editor key={level.id} level={level} change={select} play={cp => launch(level,cp)} />
             )}
           </section>
         </div>

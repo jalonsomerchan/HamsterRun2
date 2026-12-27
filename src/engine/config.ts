@@ -14,3 +14,18 @@ export const modes = [
   "Desafío",
   "Plaga",
 ];
+
+// El tiempo restante solo se utiliza para interpolar el dibujo.
+export function advance(
+  acc: number,
+  seconds: number,
+  speed: number,
+  tick: () => void,
+) {
+  acc += Math.min(0.08, seconds) * speed;
+  while (acc + 1e-12 >= step) {
+    tick();
+    acc -= step;
+  }
+  return Math.max(0, acc);
+}

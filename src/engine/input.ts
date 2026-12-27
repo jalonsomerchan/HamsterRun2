@@ -7,11 +7,13 @@ export function input(
 ) {
   const c = new AbortController(),
     o = { signal: c.signal };
-  let y = Infinity;
+  let y = Infinity,
+    active: number | undefined;
   canvas.addEventListener(
     "pointerdown",
     (e) => {
-      if (blocked()) return;
+      if (blocked() || active !== undefined) return;
+      active = e.pointerId;
       canvas.setPointerCapture(e.pointerId);
       y = e.clientY;
       g.jump();
@@ -21,7 +23,7 @@ export function input(
   canvas.addEventListener(
     "pointermove",
     (e) => {
-      if (blocked()) return;
+      if (blocked() || active !== e.pointerId) return;
       if (e.clientY - y > 22) {
         g.down();
         y = Infinity;
@@ -30,11 +32,22 @@ export function input(
     o,
   );
   const release = () => {
+    active = undefined;
     y = Infinity;
     g.s.hold = false;
   };
-  for (const ev of ["pointerup", "pointercancel"])
-    canvas.addEventListener(ev, release, o);
+  for (const ev of [
+    "pointerup",
+    "pointercancel",
+    "lostpointercapture",
+  ] as const)
+    canvas.addEventListener(
+      ev,
+      (e) => {
+        if (active === e.pointerId) release();
+      },
+      o,
+    );
   window.addEventListener(
     "keydown",
     (e) => {
@@ -48,8 +61,26 @@ export function input(
     },
     o,
   );
-  window.addEventListener("keyup", release, o);
-  window.addEventListener("blur", pause, o);
+  window.addEventListener(
+    "keyup",
+    (e) => {
+      if (["Space", "ArrowUp", "KeyW"].includes(e.code)) release();
+    },
+    o,
+  );
+  const suspend = () => {
+    release();
+    pause();
+  };
+  window.addEventListener("blur", suspend, o);
+  document.addEventListener(
+    "visibilitychange",
+    () => {
+      if (document.hidden) suspend();
+    },
+    o,
+  );
+  screen.orientation?.addEventListener("change", suspend, o);
   return () => {
     release();
     c.abort();

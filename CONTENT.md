@@ -25,9 +25,9 @@ En desarrollo abre Ajustes y Editor de niveles. Elige la pieza, toca el plano y 
 
 X avanza a la derecha, Y crece hacia arriba y cero es el suelo. Diez unidades equivalen a un metro. length marca la meta y time son segundos. w es el ancho. Las plataformas parten de x y los objetos se centran en x. La ruta principal usa el suelo continuo excepto gap. El camino superior usa ledge, moving, break, vine, wall y spring. under abre el desvío inferior al agacharse. secret concede cinco cacahuetes. Usa tunnel con y 34 y w 130, slide con w 290 y under con w 310. Los tipos ice, belt, flow, tide y magic modifican el suelo. block usa el obstáculo del mundo.
 
-validate en src/engine/levels.ts detecta límites, huecos excesivos, plataformas demasiado altas, interferencias con túneles, controles peligrosos y número de bellotas. Es una heurística. La prueba de carrera en src/game.test.ts simula el trayecto con un controlador automático y comprueba la meta, sin certificar todas las rutas de colección. Deja 240 unidades libres después de un control y 80 antes.
+validate en src/engine/levels.ts detecta límites, huecos excesivos, plataformas demasiado altas, interferencias con túneles, controles peligrosos y número de bellotas. Es una heurística. La prueba de carrera en src/game.test.ts simula el trayecto con un controlador automático y comprueba la meta, sin certificar todas las rutas de colección. Deja 400 unidades libres después de un control y 80 antes.
 
-campaign.mjs contiene las secuencias originales de sectores. Ejecutarlo con node campaign.mjs sobrescribe los 60 JSON originales. No es necesario para construir ni para usar el editor. Para un sector procedural nuevo sigue el patrón de sector en src/engine/levels.ts, añade una clave a recipes y habilítala en codes según el modo. Usa solo la semilla para variar el trazado.
+campaign.mjs contiene las secuencias originales de sectores. El comando `node campaign.mjs` escribe propuestas en `campaign/build`. No pases la carpeta de mapas publicados como destino. La campaña actual incorpora ediciones posteriores que no están en las frases originales. No es necesario para construir ni para usar el editor. Para un sector procedural nuevo sigue el patrón de sector en src/engine/levels.ts, añade una clave a recipes y habilítala en codes según el modo. Usa solo la semilla para variar el trazado.
 
 ## Atlas y animación
 
@@ -76,7 +76,7 @@ Para un noveno mundo de un nivel añade esta fila en worlds/index.ts.
 ["Observatorio",1,"#86ddff","#453474","stars","7 24"],
 ```
 
-Añade public/w8.webp panorámico 2:1, con laterales aptos para reflejarse. Añade el nombre Búho astral a bosses/index.ts y el patrón fjc al final de su lista de fases. Las letras son claves de motions. Si has ampliado frames con una fila libre, asigna los índices 73 y 74 a obstacle y sprite respectivamente en las expresiones de reserva del mundo y del jefe. Si ya los ocupan otros personajes, elige dos celdas libres. Usa el nivel 61 anterior con world 8, length 5100 y time 22. Añade estas tres piezas al array items.
+Añade public/w8.webp panorámico 2:1, con laterales aptos para reflejarse. Añade el nombre Búho astral a bosses/index.ts y el patrón `["f", "j", "c"]` al final de su lista de fases con comillas de TypeScript. Las letras son claves de motions. Si has ampliado frames con una fila libre, asigna los índices 73 y 74 a obstacle y sprite respectivamente en las expresiones de reserva del mundo y del jefe. Si ya los ocupan otros personajes, elige dos celdas libres. Usa el nivel 61 anterior con world 8, length 5100 y time 22. Añade estas tres piezas al array items.
 
 ```json
 [
@@ -93,3 +93,19 @@ Cada entrada de powerups/index.ts contiene nombre, segundos y símbolo. Por ejem
 ## Animación por estados
 
 Desde la incorporación de los PNG por actor, las referencias a poses de frames.webp y a retratos clásicos describen el sistema de respaldo. Consulta [ANIMACIONES.md](ANIMACIONES.md) para el flujo actual de altas, anclajes, habilidades y previsualizaciones.
+
+## Edición y pruebas de la campaña
+
+Cada nivel mantiene su ID, longitud, mundo, nombre, posiciones de control y equivalencias anteriores en `legacy`. Para mover una bandera conserva la coordenada antigua como clave de ese diccionario y actualiza también sus alias. Cada sección contiene `x`, `name` y `theme`. Las secciones describen el recorrido. Los objetos que intervienen en la simulación están en `items`, ordenados por X. Mantén entre tres y seis secciones y coloca una bandera en las primeras 200 unidades de cada sección después de la inicial.
+
+En desarrollo, Ajustes → Editor de niveles permite seleccionar otro nivel, saltar a un control o escribir una X. Elige suelo despejado para comenzar la prueba. Simular sin poderes ejecuta los tres ritmos con Rojo. El piloto utiliza pistas geométricas y puede fallar en rutas nuevas aunque sean jugables. Probar abre una carrera manual con el personaje elegido y sin modificar hr2. Repetir conserva el origen de prueba. Exporta el JSON tras revisar las tres bellotas, las salidas de galería y las zonas de aterrizaje.
+
+En `src/engine/challenges.ts` registra una secuencia por clave, título, dificultad de diseño y longitud reservada. `sequence` recibe posición, dificultad entre 1 y 5 e ID de enemigo. Devuelve piezas normales que el editor guarda en el JSON. `fits` reserva aproximación y salida. `timing` prueba una entrada cada 25 ms con Rojo en las tres velocidades, en una pista aislada y con fase inicial cero. Muestra el mayor intervalo continuo común sin daño. Un tramo de aterrizaje corto puede exigir más margen con Azul. Revisa las secuencias encadenadas en el mapa real.
+
+La física avanza a 120 Hz mediante `advance`. El suelo y las plataformas se resuelven antes de los contactos. La superficie más alta cruzada durante la caída sostiene al personaje. Las plataformas rotas vuelven al caer al control. Las bellotas exigen contacto incluso con imán. Para ampliar enemigos, comprueba el alcance horizontal de la trayectoria frente a las celdas de 96 unidades en `sim.ts` y las reservas de dibujo de `render.ts`. Un jefe usa un actor y varias marcas `boss`. El campo `id` elige fase y `pass` la letra dentro de ella, ambos desde cero. Las letras f y d dejan paso al deslizarse, j indica rebote. Deja espacio para la recuperación entre pasadas.
+
+## Paisaje y rendimiento
+
+En `src/engine/scenery.ts` añade una paleta y una silueta por índice de mundo. Dibuja en un lienzo de 1024 × 512 y repite en los desplazamientos −1024, 0 y 1024 cualquier figura que cruce un borde. Las tres texturas se crean al montar la carrera y se liberan al salir. TilingSprite usa escala uniforme y el borde izquierdo de la cámara al 3,5 %, 20 % y 50 %. El suelo se dibuja a escala de juego. Conserva los WebP antiguos para el resto de la interfaz.
+
+Con `npm run dev -- --host 127.0.0.1 --port 4918`, ejecuta `node tools/check-scenery.mjs` y revisa `/tmp/hr-worlds.png`. Comprueba los cambios de periodo y genera 24 vistas. Usa `node tools/editor-test.mjs` para probar el aislamiento del editor. Ambos aceptan URL. Ejecuta `node tools/verify-campaign.mjs` para actualizar [el informe por nivel](CAMPAÑA.md). Los tiempos son de simulación a 1×. Los objetivos de duración se aplican al ritmo normal. El piloto no mide la dificultad percibida por una persona.
