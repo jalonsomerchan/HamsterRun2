@@ -66,6 +66,9 @@ export async function render(
   );
   const backs = [new Sprite(bg), new Sprite(bg), new Sprite(bg)];
   for (const b of backs) app.stage.addChild(b);
+  // Keep the landscape drifting slowly behind the runner. Three copies cover
+  // the viewport while the texture repeats, even on very wide screens.
+  let backgroundTravel = 0;
   const draw = new Graphics();
   app.stage.addChild(draw);
   const sprites: Sprite[] = [],
@@ -180,6 +183,7 @@ export async function render(
       }
     }
     delta = s.t - start;
+    backgroundTravel += seconds * 7 * opt.motion;
     if (s.finish && !paused()) {
       delta = seconds;
       finalTime += delta;
@@ -201,9 +205,9 @@ export async function render(
     backs.forEach((b, i) => {
       b.width = bw;
       b.height = H;
-      const n = Math.floor((X * 0.15) / bw) + i;
-      b.x = (n + (n % 2)) * bw - X * 0.15;
-      b.scale.x = Math.abs(b.scale.x) * (n % 2 ? -1 : 1);
+      const offset = (X * 0.12 + backgroundTravel) % bw;
+      b.x = (i - 1) * bw - offset;
+      b.scale.x = 1;
     });
     si = ti = 0;
     draw.clear();
