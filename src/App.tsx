@@ -25,8 +25,8 @@ import {
 } from "lucide-react";
 import { cast } from "./content/characters";
 import { worlds, levelCount } from "./content/worlds";
-import { modes } from "./engine/config";
-import { generate, loadLevel, type Level } from "./engine/levels";
+import { modes,difficulties } from "./engine/config";
+import { generate, loadLevel, type Level, checkpointFor,clock } from "./engine/levels";
 import { create, type Game } from "./engine/sim";
 import { music } from "./engine/audio";
 import { initial, recover, save, result } from "./save";
@@ -114,7 +114,8 @@ export default function App() {
   async function launch(l = level!, cp = 0) {
     music(data.music);
     const snapshot = data.resume;
-    if (cp && !l.items.some((a) => a.k === "check" && a.x === cp)) cp = 0;
+    cp=checkpointFor(l,cp)
+    if(cp && cp!==snapshot.cp)patch({resume:{...snapshot,cp}})
     if (!mode && !editing && !cp)
       patch({ resume: { ...initial.resume, id: l.id } });
     const loaded = create(
@@ -160,7 +161,7 @@ export default function App() {
           if (!editing) patch(result(latest.current, game));
         }}
         retry={() => {
-          launch(game.l);
+          launch(game.l,!mode&&!editing&&game.s.finish==="Fin de la carrera"?game.s.cp:0);
         }}
         back={() => {
           if (mode && !game.s.finish) patch(result(data, game));
@@ -444,8 +445,8 @@ export default function App() {
                     ? desc[mode]
                     : Math.round(level.length / 10) +
                       " m · " +
-                      level.time +
-                      " s · Dificultad " +
+                      clock(level.time*245/difficulties[data.diff].speed/data.speed) +
+                      " min · " + (level.sections?.length??1) + " tramos · Dificultad " +
                       level.difficulty +
                       "/5"}
                 </p>

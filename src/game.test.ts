@@ -10,7 +10,7 @@ import {
   type Level,
 } from "./engine/levels";
 import { initial, result, recover } from "./save";
-import { difficulties } from "./engine/config";
+import { traverse } from "./engine/campaignPilot";
 const empty: Level = {
   id: 0,
   name: "test",
@@ -86,41 +86,13 @@ test("carrera completa por la ruta principal", async () => {
     const l = await loadLevel(id);
     for (let hero = 0; hero < cast.length; hero++) {
       for (let diff = 0; diff < 3; diff++) {
-        const g = create(l, hero, diff),
-          s = g.s;
-        const obstacles = l.items.filter((a) =>
-          ["block", "gap", "tunnel", "enemy", "boss"].includes(a.k),
-        );
-        for (let n = 0; n < 8000 && !s.finish; n++) {
-          if (s.jumps === 2 && s.v < 0) s.hold = false;
-          if (s.jumps === 1 && s.v < 130 && s.v > 0) g.jump();
-          const a = obstacles[0];
-          if (
-            a &&
-            a.x - s.x <
-              difficulties[diff].speed *
-                (a.k === "gap"
-                  ? 0.22
-                  : a.k === "tunnel"
-                    ? 0.1
-                    : a.k === "boss"
-                      ? 0.76
-                      : a.k === "enemy"
-                        ? 0.65
-                        : 0.36)
-          ) {
-            if (a.k === "tunnel") g.down();
-            else g.jump();
-            obstacles.shift();
-          }
-          g.tick();
-        }
-        if (s.finish !== "¡Meta!") failures.push(id + "-" + hero);
+        const {s,hits}=traverse(l,hero,diff)
+        if(s.finish!=="¡Meta!"||hits.length)failures.push(...(hits.length?hits:[id+"-"+hero+"-"+diff]))
       }
     }
   }
   expect(failures).toEqual([]);
-}, 30000);
+}, 150000);
 test("un hueco devuelve al último control", () => {
   const g = create({
     ...empty,

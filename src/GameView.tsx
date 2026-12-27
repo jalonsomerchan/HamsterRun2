@@ -7,6 +7,7 @@ import type { Game } from "./engine/sim";
 import type { initial } from "./save";
 import { powers } from "./content/powerups";
 import { Pause, Play, Home, RotateCcw } from "lucide-react";
+import {clock} from "./engine/levels"
 import { modes } from "./engine/config";
 import { levelCount } from "./content/worlds";
 import { bosses } from "./content/bosses";
@@ -67,15 +68,18 @@ export function GameView({
             (s.points + Math.floor(s.x / 10)) +
             " pts"
           : s.stars + "/3";
+        const sectionIndex=l.sections?.findLastIndex(a=>a.x<=s.x)??-1
+        const current=l.sections?.[sectionIndex]
+        const banner=current&&s.x-current.x<760&&sectionIndex>0?current.name:""
+        const status=hudNode.querySelector("output")
+        if(status) status.textContent=(sectionIndex+1)+"/"+l.sections!.length+" · "+clock(s.t)
         const bar = hudNode.querySelector("progress");
         if (bar) bar.value = s.x / l.length;
         hudNode.querySelector("small")!.textContent =
-          Object.entries(s.buff)
+          (boss?bosses[l.world].name+" · Fase "+(boss.id+1):banner)||Object.entries(s.buff)
             .map(([k, t]) => (powers[k]?.[0] || "Rodar") + " " + Math.ceil(t))
             .join(" · ") ||
-          (boss
-            ? bosses[l.world].name
-            : s.t < 4
+          (s.t < 4
               ? "Toca para saltar · Desliza ↓ para rodar"
               : "");
         if (s.finish) {
@@ -129,7 +133,7 @@ export function GameView({
           <em />
         </span>
         <div>
-          {mode ? modes[mode] : l.name}
+          {mode ? modes[mode] : l.name} {!mode&&l.sections&&<output/>}
           {(!mode || mode === 4) && <progress max={1} />}
         </div>
         <button aria-label="Pausa" onClick={() => !s.finish && toggle(true)}>
@@ -167,7 +171,7 @@ export function GameView({
                   </button>
                 )}
                 <button onClick={retry}>
-                  <RotateCcw /> Repetir
+                  <RotateCcw /> {!mode&&s.cp&&s.finish==="Fin de la carrera"?"Desde el control":"Repetir"}
                 </button>
                 <button onClick={back}>
                   <Home /> Salir

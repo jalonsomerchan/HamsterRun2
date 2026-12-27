@@ -55,11 +55,19 @@ export function create(
   const gone = new Set<Item>(),
     broken = new Map<Item, number>(),
     sectors = new Map<number, Item[]>();
+  // Index interaction bounds once. A tick only visits the current 96-unit cell.
+  const cells=new Map<number,Item[]>()
   function index(items: Item[]) {
     for (const a of items) {
       const i = Math.floor(a.x / 660);
       if (!sectors.has(i)) sectors.set(i, []);
       sectors.get(i)!.push(a);
+      const reach=a.k==="boss"?224:a.k==="enemy"?125:a.k==="nut"||a.k==="secret"||a.k==="acorn"?186:46
+      for(let j=Math.floor((a.x-reach)/96);j<=Math.floor((a.x+Math.max(a.w+24,reach))/96);j++){
+        let group=cells.get(j)
+        if(!group){group=[];cells.set(j,group)}
+        group.push(a)
+      }
     }
   }
   index(l.items.filter((a) => a.x >= checkpoint));
@@ -102,7 +110,7 @@ export function create(
     if (a.k === "tide") y += 9 * Math.sin(s.t * 3);
     if (a.k === "enemy" || a.k === "boss") {
       const e = enemies[a.id],
-        m = e?.motion || bosses[l.world].phases[a.id];
+        m = e?.motion || bosses[l.world].phases[a.id][a.pass??0];
       const [dx, dy] = motions[m](s.t * cfg.rate * (e?.rate || 1) + a.x);
       x += dx;
       y += dy;
@@ -130,6 +138,7 @@ export function create(
       s.duck = 0;
     }
   }
+  const empty:Item[]=[]
   function tick() {
     if (s.finish) return;
     s.t += dt;
@@ -150,8 +159,9 @@ export function create(
     }
     s.y += s.v * dt;
     let ground = 0;
-    const nearby = near();
+    const nearby = cells.get(Math.floor(s.x/96))||empty;
     for (const a of nearby) {
+      if(gone.has(a)) continue;
       const d = s.x - a.x;
       if (d < 0 || d > a.w) continue;
       if (a.k === "gap") ground = -500;
@@ -202,6 +212,7 @@ export function create(
       return;
     }
     for (const a of nearby) {
+      if(gone.has(a)) continue;
       const { x, y } = pos(a),
         d = s.x - x,
         k = a.k;
@@ -214,7 +225,7 @@ export function create(
         s.fx(x, y, k === "acorn" ? 1050 : 800);
         if (powers[k]) s.buff[k] = powers[k][1];
         else {
-          if (k === "acorn") s.stars++;
+          if (k === "acorn") s.stars=Math.min(3,s.stars+1);
           else s.nuts += k === "secret" ? 5 : 1;
           s.points += (k === "nut" ? 10 : 100) * (s.buff.multi ? 2 : 1);
         }
@@ -273,6 +284,7 @@ export function create(
       );
       index(more.items);
       l.length = more.length;
+      for(const i of cells.keys())if(i<(s.cp-1400)/96)cells.delete(i)
       for (const i of sectors.keys())
         if (i < (s.cp - 1400) / 660) {
           for (const a of sectors.get(i)!) {

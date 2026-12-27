@@ -511,3 +511,5 @@ progress {
     transform: translateY(-13px) rotate(12deg) scale(1.15);
   }
 }
+.hud output{font-size:.77em;white-space:nowrap;font-variant-numeric:tabular-nums}
+@media(max-width:620px){.hud output{display:block;text-align:center}.hud>div{max-width:42vw;text-align:center}}

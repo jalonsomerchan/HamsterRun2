@@ -10,5 +10,5 @@ export const bosses = [
 ].map((name, i) => ({
   name,
   sprite: i < 8 ? 65 + i : 65,
-  phases: ["hch", "jhj", "cfc", "fhf", "jjc", "chf", "hcj", "fjf"][i],
+  phases: [["hs","ch","rcj"],["jh","hj","jdc"],["ch","fc","cdh"],["fh","hr","dfj"],["js","jj","hcj"],["ch","hr","cfd"],["hs","ch","jcr"],["fj","jd","fch"]][i],
 }));

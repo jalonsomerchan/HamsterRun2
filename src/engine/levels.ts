@@ -1,7 +1,9 @@
 import { worlds } from "../content/worlds/index.ts";
 import { powers } from "../content/powerups/index.ts";
-export type Item = { x: number; y: number; k: string; w: number; id: number };
+export type Item = { pass?:number; x: number; y: number; k: string; w: number; id: number };
 export type Level = {
+  sections?: { x:number; name:string; theme:string }[];
+  legacy?:Record<string,number>;
   id: number;
   world: number;
   name: string;
@@ -95,12 +97,12 @@ export function validate(l: Level) {
           b.k === "gap" &&
           b.x >= a.x &&
           b.x <= a.x + a.w + 20 &&
-          b.x + b.w - a.x > 124,
+          b.x + b.w - a.x > 193,
       )
     )
       errors.push("Hueco combinado " + a.x);
     if (
-      (a.k === "gap" && a.w > 124) ||
+      (a.k === "gap" && a.w > 193 && !l.items.some(p=>["ledge","moving"].includes(p.k)&&p.x>=a.x&&p.x<=a.x+90&&p.x+p.w>=a.x+a.w-10&&p.y>=30&&p.y+(p.k==="moving"?30:0)<=105)) ||
       (["ledge", "moving", "break"].includes(a.k) && a.y > 245)
     )
       errors.push("Salto imposible " + a.x);
@@ -124,5 +126,21 @@ export function validate(l: Level) {
   }
   if (l.id && l.items.filter((a) => a.k === "acorn").length !== 3)
     errors.push("Se necesitan tres bellotas");
+  if(l.sections){
+    const checks=l.items.filter(a=>a.k==="check")
+    if(l.sections.length<3||l.sections.length>6||l.sections[0].x!==0)errors.push("Secciones inválidas")
+    for(const section of l.sections.slice(1))if(!checks.some(c=>c.x>=section.x&&c.x<section.x+200))errors.push("Sección sin control "+section.x)
+    if(!l.items.some(a=>a.k==="secret"))errors.push("Falta ruta secundaria")
+  }
   return errors;
+}
+export function checkpointFor(l:Level,saved:number){
+ const isSafe=(x:number)=>l.items.some(a=>a.k==="check"&&a.x===x)
+ if(!saved||isSafe(saved))return saved
+ const mapped=l.legacy?.[saved]
+ return mapped&&isSafe(mapped)?mapped:0
+}
+export function clock(seconds:number){
+ const n=Math.round(seconds)
+ return Math.floor(n/60)+":"+String(n%60).padStart(2,"0")
 }

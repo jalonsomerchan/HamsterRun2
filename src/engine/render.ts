@@ -225,7 +225,7 @@ export async function render(
         .ellipse(x, B, 87, 42 + 24 * Math.sin(i + Math.floor((X * 0.52) / 135)))
         .fill({ color: w.top, alpha: 0.6 });
     }
-    const items = g.near(W + 500);
+    const items = g.near(W+180).filter(a=>a.x+a.w>=left-185&&a.x<=left+W+170);
     function tile(x: number, y: number, width: number, h: number, top = w.top) {
       rect(x, y, width, h, w.base, 9);
       rect(x, y, width, 15, "#482113", 6);
@@ -242,6 +242,9 @@ export async function render(
         tile(a.x - left, B + 76, a.w, H);
         rect(a.x - left + 65, B, a.w - 130, 13, w.base, 4);
         label("↓", a.x - left + 22, B - 36);
+      }else if(a.w>120&&a.w<=193){
+        label("↑↑",a.x-left-42,B-64)
+
       }
     }
     if (cursor < W + 800) tile(cursor, B, W + 800 - cursor, H);
