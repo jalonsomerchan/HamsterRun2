@@ -1,3 +1,4 @@
+import { track } from "./analytics";
 import { Portrait } from "./animation/Portrait";
 import { useState, useRef, useEffect, useSyncExternalStore } from "react";
 import {
@@ -134,6 +135,10 @@ export default function App() {
         points: snapshot.points || 0,
       });
     }
+    if (!editing && !cp) {
+      track("game_start", { mode: "normal", ...(mode ? {} : {level: l.id}) });
+      if (mode === 1 || mode === 5) track("mode_endless", { mode: "normal" });
+    }
     sessionId((n) => n + 1);
     setGame(loaded);
   }
@@ -158,7 +163,13 @@ export default function App() {
             });
         }}
         finish={() => {
-          if (!editing) patch(result(latest.current, game));
+          if (!editing) {
+            const won = game.s.finish === "¡Meta!";
+            const metrics = { mode: "normal" as const, ...(mode ? {} : {level: game.l.id}), duration_ms: game.s.t * 1000, score: game.s.points };
+            track("game_end", { ...metrics, ...(won ? {outcome: "win" as const} : game.s.finish === "Fin de la carrera" ? {outcome: "loss" as const} : {}) });
+            if (won && !mode) track("level_complete", {...metrics, outcome:"win"});
+            patch(result(latest.current, game));
+          }
         }}
         retry={() => {
           launch(game.l,editing?game.start:!mode&&game.s.finish==="Fin de la carrera"?game.s.cp:0);
@@ -423,6 +434,7 @@ export default function App() {
                   con ↓. Los poderes distintos se combinan y repetir uno renueva
                   su duración. El escudo absorbe un golpe.
                 </p>
+                <p><small>Analítica de uso: AlonApi contabiliza aperturas y acciones de juego, navegador y tipo de dispositivo de forma agregada. No utiliza cookies de analítica ni guarda IP, User-Agent completo ni identificadores personales. Respeta las preferencias DNT y GPC.</small></p>
                 {import.meta.env.DEV && (
                   <button
                     onClick={async () => {

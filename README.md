@@ -32,3 +32,8 @@ La prueba abre la versión compilada, espera al service worker, desconecta el na
 La PWA busca versiones nuevas al abrir, recuperar el foco o la conexión y cada minuto en primer plano, sin reutilizar la caché HTTP del service worker. Instala el nuevo conjunto de recursos y lo aplica al volver al inicio; no interrumpe una carrera ni una oleada. Conserva el guardado existente, estadísticas y juego sin conexión.
 
 Después de compilar, ejecuta `node pwa-update.mjs` con Chromium de Playwright instalado para reproducir dos despliegues con la caché HTTP de diez minutos, la actualización diferida y la recarga sin conexión. Si compilaste con PAGES_BASE_PATH, usa ese mismo valor para la prueba.
+
+
+## Analítica anónima
+
+Analítica de uso: AlonApi contabiliza aperturas y acciones de juego, navegador y tipo de dispositivo de forma agregada. No utiliza cookies de analítica ni guarda IP, User-Agent completo ni identificadores personales. Respeta las preferencias DNT y GPC. Se envían únicamente eventos y valores numéricos de juego al API central, sin credenciales ni datos de cuenta. Solo en el dominio HTTPS de producción; errores de red nunca bloquean la partida. No se estiman visitantes únicos.
